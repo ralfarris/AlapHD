@@ -1,6 +1,16 @@
 # AlapHD
 
-Tool CLI berbasis Python untuk memotong (*trim*) video tanpa re-encoding (*lossless stream copy*) menggunakan FFmpeg, disertai verifikasi spesifikasi teknis sebelum dan sesudah pemotongan via FFprobe.
+Aplikasi desktop dan CLI untuk memotong (*trim*) video tanpa re-encoding (*lossless stream copy*) menggunakan FFmpeg, disertai verifikasi spesifikasi teknis sebelum dan sesudah pemotongan via FFprobe.
+
+## Download (Windows `.exe`)
+
+Untuk pengguna umum (tanpa perlu install Python, VS Code, atau FFmpeg secara manual):
+
+1. Buka halaman **[Releases Terbaru](https://github.com/ralfarris/AlapHD/releases/latest)**
+2. Unduh file **`AlapHD.exe`**
+3. Jalankan langsung dengan klik dua kali (`FFmpeg` dan `FFprobe` sudah dibundel di dalam `.exe`)
+
+> **Catatan Windows SmartScreen**: Jika muncul peringatan *"Windows protected your PC"* karena aplikasi belum memiliki sertifikat berbayar, klik **More info** lalu **Run anyway**.
 
 ## Fitur Utama
 
