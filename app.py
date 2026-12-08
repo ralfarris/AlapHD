@@ -164,6 +164,98 @@ class CircleToggle(tk.Frame):
         self._label.configure(fg=FG_PRIMARY if checked else FG_SECONDARY)
 
 
+class HelpTrigger(tk.Frame):
+    """Anti-aliased circular '?' icon with a 'Bantuan' label."""
+
+    def __init__(
+        self,
+        parent: tk.Widget,
+        command: Any,
+        dpi_scale: float = 1.0,
+    ) -> None:
+        super().__init__(parent, bg=BG_MAIN, cursor="hand2")
+        self._command = command
+        self._size = max(16, int(15 * dpi_scale))
+        self._img_normal = self._render_icon(hovered=False)
+        self._img_hover = self._render_icon(hovered=True)
+
+        self._canvas = tk.Canvas(
+            self,
+            width=self._size,
+            height=self._size,
+            bg=BG_MAIN,
+            highlightthickness=0,
+            bd=0,
+            cursor="hand2",
+        )
+        self._canvas.pack(side="left")
+
+        self._label = tk.Label(
+            self,
+            text="?",
+            bg=BG_MAIN,
+            fg=FG_MUTED,
+            font=("Segoe UI", 8, "bold"),
+            cursor="hand2",
+        )
+        if self._img_normal is not None:
+            self._canvas.create_image(0, 0, anchor="nw", image=self._img_normal)
+            self._label.destroy()
+        else:
+            self._canvas.create_oval(2, 2, self._size - 2, self._size - 2, outline=FG_MUTED, width=1.4)
+            self._canvas.create_text(
+                self._size // 2, self._size // 2, text="?", fill=FG_MUTED, font=("Segoe UI", 8, "bold")
+            )
+
+        self._text = tk.Label(
+            self,
+            text="Bantuan",
+            bg=BG_MAIN,
+            fg=FG_MUTED,
+            font=("Segoe UI", 8),
+            cursor="hand2",
+        )
+        self._text.pack(side="left", padx=(5, 0))
+
+        for widget in (self, self._canvas, self._text):
+            widget.bind("<Button-1>", lambda _e: self._command())
+            widget.bind("<Enter>", lambda _e: self._set_hover(True))
+            widget.bind("<Leave>", lambda _e: self._set_hover(False))
+
+    def _render_icon(self, hovered: bool) -> Any:
+        if Image is None or ImageDraw is None or ImageTk is None:
+            return None
+        scale = 6
+        s = self._size * scale
+        img = Image.new("RGBA", (s, s), BG_MAIN)
+        draw = ImageDraw.Draw(img)
+
+        ring_color = ACCENT_HOVER if hovered else FG_MUTED
+        fg_color = FG_PRIMARY if hovered else FG_SECONDARY
+        pad = 1 * scale
+        draw.ellipse([pad, pad, s - pad - 1, s - pad - 1], outline=ring_color, width=int(1.4 * scale))
+
+        # Draw crisp '?' vector inside circle
+        cx = s / 2
+        stroke = max(2, int(1.4 * scale))
+        arc_box = [cx - s * 0.17, s * 0.22, cx + s * 0.17, s * 0.50]
+        draw.arc(arc_box, start=190, end=30, fill=fg_color, width=stroke)
+        draw.line([(cx + s * 0.15, s * 0.39), (cx, s * 0.56)], fill=fg_color, width=stroke)
+        draw.line([(cx, s * 0.56), (cx, s * 0.63)], fill=fg_color, width=stroke)
+        dot_r = max(2, int(0.9 * scale))
+        dot_y = s * 0.74
+        draw.ellipse([cx - dot_r, dot_y - dot_r, cx + dot_r, dot_y + dot_r], fill=fg_color)
+
+        downsampled = img.resize((self._size, self._size), Image.Resampling.LANCZOS)
+        return ImageTk.PhotoImage(downsampled)
+
+    def _set_hover(self, hovered: bool) -> None:
+        self._text.configure(fg=FG_PRIMARY if hovered else FG_MUTED)
+        if self._img_normal is not None and self._img_hover is not None:
+            self._canvas.delete("all")
+            self._canvas.create_image(0, 0, anchor="nw", image=self._img_hover if hovered else self._img_normal)
+
+
 class AlapHDApp(tk.Tk):
     """Main desktop window for AlapHD with separated navigation pages."""
 
@@ -185,6 +277,7 @@ class AlapHDApp(tk.Tk):
         self._ui_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._is_busy = False
         self._last_output: Path | None = None
+        self._help_window: tk.Toplevel | None = None
         self._pages: dict[str, tk.Frame] = {}
         self._nav_buttons: dict[str, tk.Button] = {}
         self._active_page = "trim"
@@ -403,8 +496,14 @@ class AlapHDApp(tk.Tk):
         footer.grid(row=2, column=0, sticky="ew", pady=(14, 0))
         footer.columnconfigure(0, weight=1)
 
-        self.tool_status_label = tk.Label(footer, bg=BG_MAIN, fg=FG_MUTED, font=("Segoe UI", 8), anchor="w")
-        self.tool_status_label.grid(row=0, column=0, sticky="w")
+        footer_left = tk.Frame(footer, bg=BG_MAIN)
+        footer_left.grid(row=0, column=0, sticky="w")
+        self.tool_status_label = tk.Label(footer_left, bg=BG_MAIN, fg=FG_MUTED, font=("Segoe UI", 8), anchor="w")
+        self.tool_status_label.pack(side="left")
+        HelpTrigger(footer_left, command=self._open_help_dialog, dpi_scale=self._dpi_scale).pack(
+            side="left", padx=(12, 0)
+        )
+
         self._make_button(footer, "Lokasi FFmpeg", lambda: self._pick_tool("ffmpeg")).grid(row=0, column=1, padx=(6, 0))
         self._make_button(footer, "Lokasi FFprobe", lambda: self._pick_tool("ffprobe")).grid(row=0, column=2, padx=(6, 0))
 
@@ -814,6 +913,83 @@ class AlapHDApp(tk.Tk):
             pass
         finally:
             self.after(100, self._poll_queue)
+
+    def _open_help_dialog(self) -> None:
+        if self._help_window is not None and self._help_window.winfo_exists():
+            self._help_window.lift()
+            self._help_window.focus_force()
+            return
+
+        win = tk.Toplevel(self)
+        self._help_window = win
+        win.title("AlapHD — Bantuan & Panduan")
+        win.configure(bg=BG_MAIN)
+        win.transient(self)
+        win.resizable(False, False)
+
+        w = int(560 * self._dpi_scale)
+        h = int(500 * self._dpi_scale)
+        x = self.winfo_x() + max(0, (self.winfo_width() - w) // 2)
+        y = self.winfo_y() + max(0, (self.winfo_height() - h) // 2)
+        win.geometry(f"{w}x{h}+{x}+{y}")
+
+        wrap = tk.Frame(win, bg=BG_MAIN, padx=20, pady=18)
+        wrap.pack(fill="both", expand=True)
+        wrap.columnconfigure(0, weight=1)
+        wrap.rowconfigure(1, weight=1)
+
+        tk.Label(wrap, text="Panduan Penggunaan & Istilah", bg=BG_MAIN, fg=FG_PRIMARY, font=("Segoe UI", 13, "bold")).grid(
+            row=0, column=0, sticky="w", pady=(0, 10)
+        )
+
+        card = self._make_card(wrap)
+        card.grid(row=1, column=0, sticky="nsew")
+        card.columnconfigure(0, weight=1)
+        card.rowconfigure(0, weight=1)
+
+        txt = tk.Text(
+            card,
+            bg=BG_CARD,
+            fg=FG_SECONDARY,
+            relief="flat",
+            bd=0,
+            wrap="word",
+            font=("Segoe UI", 9),
+            highlightthickness=0,
+        )
+        scroll = ttk.Scrollbar(card, orient="vertical", command=txt.yview)
+        txt.configure(yscrollcommand=scroll.set)
+        txt.grid(row=0, column=0, sticky="nsew")
+        scroll.grid(row=0, column=1, sticky="ns")
+
+        txt.tag_configure("heading", foreground=FG_PRIMARY, font=("Segoe UI", 10, "bold"), spacing1=6, spacing3=4)
+        txt.tag_configure("term", foreground=STATUS_OK, font=("Segoe UI", 9, "bold"), spacing1=6)
+        txt.tag_configure("body", foreground=FG_SECONDARY, font=("Segoe UI", 9), spacing3=4)
+
+        sections = [
+            ("heading", "Cara Pakai Singkat\n"),
+            ("body", "1. Pilih Video Sumber dan tentukan lokasi Simpan Hasil.\n"),
+            ("body", "2. Atur waktu Mulai dari / Sampai jika ingin memotong bagian tertentu. Biarkan 00:00:00 dan 'Sampai akhir video' aktif jika ingin memproses utuh.\n"),
+            ("body", "3. Klik 'Potong Video'. Setelah selesai, buka folder hasil atau cek tab 'Hasil & Detail' di kanan atas.\n\n"),
+            ("heading", "Penjelasan Istilah\n"),
+            ("term", "FFmpeg\n"),
+            ("body", "Mesin utama pemroses video yang menyalin dan memotong aliran gambar serta suara tanpa menurunkan kualitas.\n"),
+            ("term", "FFprobe\n"),
+            ("body", "Alat pendamping FFmpeg untuk membaca detail teknis video seperti resolusi, FPS, durasi, bitrate, dan codec.\n"),
+            ("term", "Stream Copy (Tanpa Re-encode)\n"),
+            ("body", "Video dan audio disalin langsung apa adanya tanpa dikompres ulang. Hasilnya 100% identik dengan video asli dan prosesnya sangat cepat.\n"),
+            ("term", "Faststart (Aktif Otomatis)\n"),
+            ("body", "Menata metadata MP4 di awal file agar video langsung terputar saat diunggah ke TikTok, media sosial, atau browser.\n"),
+            ("term", "Catatan Titik Potong (Keyframe)\n"),
+            ("body", "Karena tanpa re-encode, pemotongan dimulai dari titik keyframe terdekat sebelum waktu mulai yang kamu masukkan, sehingga bisa bergeser tipis sepersekian detik.\n"),
+        ]
+        for tag, content in sections:
+            txt.insert("end", content, tag)
+        txt.configure(state="disabled")
+
+        btn_row = tk.Frame(wrap, bg=BG_MAIN)
+        btn_row.grid(row=2, column=0, sticky="e", pady=(12, 0))
+        self._make_button(btn_row, "Tutup", win.destroy, primary=True).pack(side="right")
 
     def _open_output_folder(self) -> None:
         if not self._last_output or not self._last_output.exists():
