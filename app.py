@@ -538,6 +538,14 @@ class AlapHDApp(tk.Tk):
         self.log_text.grid(row=0, column=0, sticky="nsew")
         log_scroll.grid(row=0, column=1, sticky="ns")
 
+        results_actions = tk.Frame(page, bg=BG_MAIN)
+        results_actions.grid(row=1, column=0, sticky="ew", pady=(10, 0))
+        self._make_button(
+            results_actions,
+            "← Kembali",
+            lambda: self.show_page("trim"),
+        ).pack(side="left")
+
         return page
 
     def show_page(self, page_id: str) -> None:
