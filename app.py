@@ -74,9 +74,9 @@ class AlapHDApp(tk.Tk):
 
         dpi_scale = max(1.0, self.winfo_fpixels("1i") / 96.0)
         win_w = min(int(840 * dpi_scale), int(self.winfo_screenwidth() * 0.92))
-        win_h = min(int(640 * dpi_scale), int(self.winfo_screenheight() * 0.90))
+        win_h = min(int(560 * dpi_scale), int(self.winfo_screenheight() * 0.90))
         min_w = min(int(720 * dpi_scale), win_w)
-        min_h = min(int(560 * dpi_scale), win_h)
+        min_h = min(int(500 * dpi_scale), win_h)
 
         self.geometry(f"{win_w}x{win_h}")
         self.minsize(min_w, min_h)
@@ -421,28 +421,6 @@ class AlapHDApp(tk.Tk):
             lambda e: self.status_label.configure(wraplength=max(160, e.width - 8)),
         )
 
-        # Quick Result Banner (links to Page 2)
-        self.result_banner = self._make_card(page)
-        self.result_banner.grid(row=3, column=0, sticky="ew")
-        self.result_banner.columnconfigure(0, weight=1)
-
-        self.banner_label = tk.Label(
-            self.result_banner,
-            text="Hasil pemotongan dan perbandingan kualitas akan muncul di halaman Hasil & Detail.",
-            bg=BG_CARD,
-            fg=FG_MUTED,
-            font=("Segoe UI", 9),
-            anchor="w",
-            justify="left",
-        )
-        self.banner_label.grid(row=0, column=0, sticky="ew")
-        self.view_detail_btn = self._make_button(
-            self.result_banner,
-            "Lihat Hasil & Detail",
-            lambda: self.show_page("results"),
-        )
-        self.view_detail_btn.grid(row=0, column=1, padx=(12, 0))
-
         return page
 
     def _build_results_page(self, parent: tk.Widget) -> tk.Frame:
@@ -537,14 +515,6 @@ class AlapHDApp(tk.Tk):
         self.log_text.configure(yscrollcommand=log_scroll.set)
         self.log_text.grid(row=0, column=0, sticky="nsew")
         log_scroll.grid(row=0, column=1, sticky="ns")
-
-        results_actions = tk.Frame(page, bg=BG_MAIN)
-        results_actions.grid(row=1, column=0, sticky="ew", pady=(10, 0))
-        self._make_button(
-            results_actions,
-            "← Kembali",
-            lambda: self.show_page("trim"),
-        ).pack(side="left")
 
         return page
 
@@ -739,12 +709,6 @@ class AlapHDApp(tk.Tk):
                     self._last_output = result.output_path
                     self.open_dir_btn.configure(state="normal", cursor="hand2")
                     self._populate_results(result.orig_specs, result.out_specs)
-                    res = result.out_specs.get("video_resolution", "N/A")
-                    fps = result.out_specs.get("video_frame_rate", "N/A")
-                    self.banner_label.configure(
-                        text=f"Video selesai dipotong ({res} · {fps}) — kualitas tetap 100% asli.",
-                        fg=STATUS_OK,
-                    )
                     self._append_log("\nPerintah FFmpeg:")
                     self._append_log(" ".join(result.command))
                     self._append_log(f"\nSelesai dalam {result.elapsed_sec:.2f} detik.")
@@ -753,11 +717,7 @@ class AlapHDApp(tk.Tk):
                         "sebelum waktu mulai yang diminta."
                     )
                 elif kind == "trim_err":
-                    self._set_busy(False, "Proses gagal. Periksa pesan error.")
-                    self.banner_label.configure(
-                        text="Proses gagal. Buka Hasil & Detail -> Log Proses untuk melihat detail error.",
-                        fg=STATUS_WARN,
-                    )
+                    self._set_busy(False, "Proses gagal. Periksa pesan error di Hasil & Detail.")
                     self._append_log(f"\nERROR:\n{payload}")
                     messagebox.showerror("Gagal Memotong Video", str(payload))
         except queue.Empty:
