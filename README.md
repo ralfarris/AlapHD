@@ -15,7 +15,23 @@ Tool CLI berbasis Python untuk memotong (*trim*) video tanpa re-encoding (*lossl
 
 ## Cara Penggunaan
 
-Jalankan `preserve_video.py` dengan argumen posisi opsional:
+### 1. Aplikasi Desktop (GUI)
+
+Jalankan aplikasi desktop langsung dari Python:
+
+```bash
+python app.py
+```
+
+Fitur GUI:
+- Pilih video sumber dan lokasi output melalui dialog file.
+- Inspeksi otomatis resolusi, FPS, durasi, dan ukuran file via `ffprobe`.
+- Atur waktu mulai (`Mulai`) dan opsional waktu selesai (`Selesai` atau `Sampai akhir video`), format detik atau `HH:MM:SS`.
+- Toggle optimasi `-movflags +faststart`.
+- Tabel perbandingan spesifikasi asli vs output dan log perintah FFmpeg.
+- Tombol **Atur FFmpeg / Atur FFprobe** jika executable tidak terdeteksi otomatis.
+
+### 2. Mode CLI (`preserve_video.py`)
 
 ```bash
 python preserve_video.py [start_time] [input_file] [output_file]
