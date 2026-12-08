@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AlapHD Desktop GUI — Lossless Stream-Copy Video Trimmer."""
+"""AlapHD Desktop GUI — Calm, approachable lossless video trimmer."""
 
 from __future__ import annotations
 
@@ -32,17 +32,25 @@ VIDEO_FILETYPES = [
     ("All Files", "*.*"),
 ]
 
-# Clean dark studio palette
-BG_MAIN = "#16181d"
-BG_CARD = "#1f2229"
-BG_INPUT = "#121418"
-BORDER = "#2d323c"
-FG_PRIMARY = "#e6edf3"
-FG_MUTED = "#9aa4b2"
-ACCENT = "#2f81f7"
-ACCENT_HOVER = "#4493f8"
-SUCCESS = "#3fb950"
-DANGER = "#f85149"
+# Soft, low-contrast slate & muted sage-teal palette
+BG_MAIN = "#1c2127"
+BG_CARD = "#232931"
+BG_SUBTLE = "#28303a"
+BG_INPUT = "#181d22"
+BORDER_SOFT = "#313a45"
+
+FG_PRIMARY = "#dce3ea"
+FG_SECONDARY = "#a6b1bd"
+FG_MUTED = "#7e8a97"
+
+ACCENT = "#488688"        # muted sage-teal
+ACCENT_HOVER = "#54989a"
+ACCENT_DISABLED = "#324c4e"
+BTN_SOFT = "#2d3540"
+BTN_SOFT_HOVER = "#37414e"
+
+STATUS_OK = "#6fa887"     # soft sage green
+STATUS_WARN = "#cca074"   # soft warm sand
 
 
 def _enable_windows_dpi_awareness() -> None:
@@ -62,9 +70,9 @@ class AlapHDApp(tk.Tk):
 
     def __init__(self) -> None:
         super().__init__()
-        self.title("AlapHD — Lossless Video Trimmer")
-        self.geometry("880x680")
-        self.minsize(760, 600)
+        self.title("AlapHD")
+        self.geometry("820x690")
+        self.minsize(720, 600)
         self.configure(bg=BG_MAIN)
 
         self._ui_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
@@ -80,8 +88,10 @@ class AlapHDApp(tk.Tk):
         self.end_var = tk.StringVar(value="")
         self.to_end_var = tk.BooleanVar(value=True)
         self.faststart_var = tk.BooleanVar(value=True)
-        self.status_var = tk.StringVar(value="Siap. Pilih video sumber untuk memulai.")
-        self.info_var = tk.StringVar(value="Belum ada video dipilih.")
+        self.status_var = tk.StringVar(value="Pilih video untuk mulai memotong tanpa mengurangi kualitas.")
+        self.info_var = tk.StringVar(value="Belum ada video yang dipilih")
+
+        self._summary_labels: dict[str, tuple[tk.Label, tk.Label]] = {}
 
         self._configure_styles()
         self._build_ui()
@@ -100,211 +110,328 @@ class AlapHDApp(tk.Tk):
         style.theme_use("clam")
 
         style.configure(".", background=BG_MAIN, foreground=FG_PRIMARY, font=("Segoe UI", 10))
-        style.configure("Card.TFrame", background=BG_CARD, relief="flat")
         style.configure("Main.TFrame", background=BG_MAIN)
-
-        style.configure("Title.TLabel", background=BG_MAIN, foreground=FG_PRIMARY, font=("Segoe UI", 16, "bold"))
-        style.configure("Subtitle.TLabel", background=BG_MAIN, foreground=FG_MUTED, font=("Segoe UI", 9))
-        style.configure("Section.TLabel", background=BG_CARD, foreground=FG_PRIMARY, font=("Segoe UI", 10, "bold"))
-        style.configure("Field.TLabel", background=BG_CARD, foreground=FG_MUTED, font=("Segoe UI", 9))
-        style.configure("Info.TLabel", background=BG_CARD, foreground=FG_PRIMARY, font=("Consolas", 9))
-        style.configure("Status.TLabel", background=BG_MAIN, foreground=FG_MUTED, font=("Segoe UI", 9))
+        style.configure("Card.TFrame", background=BG_CARD)
 
         style.configure(
-            "TEntry",
+            "Soft.TEntry",
             fieldbackground=BG_INPUT,
             foreground=FG_PRIMARY,
             insertcolor=FG_PRIMARY,
-            bordercolor=BORDER,
-            lightcolor=BORDER,
-            darkcolor=BORDER,
-            padding=6,
+            bordercolor=BORDER_SOFT,
+            lightcolor=BORDER_SOFT,
+            darkcolor=BORDER_SOFT,
+            padding=(10, 7),
         )
-        style.map("TEntry", fieldbackground=[("disabled", "#181b21")], foreground=[("disabled", "#5c6470")])
+        style.map(
+            "Soft.TEntry",
+            fieldbackground=[("disabled", "#1e232a")],
+            foreground=[("disabled", FG_MUTED)],
+            bordercolor=[("focus", ACCENT)],
+        )
 
         style.configure(
-            "TCheckbutton",
+            "Soft.TCheckbutton",
             background=BG_CARD,
-            foreground=FG_PRIMARY,
+            foreground=FG_SECONDARY,
             font=("Segoe UI", 9),
         )
-        style.map("TCheckbutton", background=[("active", BG_CARD)])
-
-        style.configure(
-            "Secondary.TButton",
-            background="#262b34",
-            foreground=FG_PRIMARY,
-            bordercolor=BORDER,
-            padding=(12, 6),
+        style.map(
+            "Soft.TCheckbutton",
+            background=[("active", BG_CARD)],
+            foreground=[("active", FG_PRIMARY)],
         )
-        style.map("Secondary.TButton", background=[("active", "#323844"), ("disabled", "#1b1e24")])
 
         style.configure(
-            "Primary.TButton",
-            background=ACCENT,
-            foreground="#ffffff",
-            bordercolor=ACCENT,
-            font=("Segoe UI", 10, "bold"),
-            padding=(16, 8),
+            "Soft.TNotebook",
+            background=BG_MAIN,
+            borderwidth=0,
+            tabmargins=(0, 0, 0, 6),
         )
-        style.map("Primary.TButton", background=[("active", ACCENT_HOVER), ("disabled", "#243b5a")])
-
-        style.configure("TNotebook", background=BG_MAIN, borderwidth=0)
-        style.configure("TNotebook.Tab", background=BG_CARD, foreground=FG_MUTED, padding=(14, 6))
-        style.map("TNotebook.Tab", background=[("selected", "#2a2f3a")], foreground=[("selected", FG_PRIMARY)])
+        style.configure(
+            "Soft.TNotebook.Tab",
+            background=BG_MAIN,
+            foreground=FG_MUTED,
+            padding=(14, 7),
+            borderwidth=0,
+            font=("Segoe UI", 9),
+        )
+        style.map(
+            "Soft.TNotebook.Tab",
+            background=[("selected", BG_CARD), ("active", BG_SUBTLE)],
+            foreground=[("selected", FG_PRIMARY), ("active", FG_SECONDARY)],
+        )
 
         style.configure(
-            "Treeview",
+            "Soft.Treeview",
             background=BG_CARD,
             fieldbackground=BG_CARD,
-            foreground=FG_PRIMARY,
-            bordercolor=BORDER,
-            rowheight=24,
+            foreground=FG_SECONDARY,
+            borderwidth=0,
+            rowheight=28,
             font=("Segoe UI", 9),
         )
         style.configure(
-            "Treeview.Heading",
-            background="#262b34",
+            "Soft.Treeview.Heading",
+            background=BG_SUBTLE,
             foreground=FG_PRIMARY,
             font=("Segoe UI", 9, "bold"),
             relief="flat",
+            padding=(8, 6),
         )
-        style.map("Treeview", background=[("selected", "#264f78")])
+        style.map("Soft.Treeview", background=[("selected", BG_SUBTLE)], foreground=[("selected", FG_PRIMARY)])
 
-        style.configure("Horizontal.TProgressbar", troughcolor=BG_CARD, background=ACCENT, bordercolor=BORDER)
+        style.configure(
+            "Soft.Horizontal.TProgressbar",
+            troughcolor=BG_INPUT,
+            background=ACCENT,
+            bordercolor=BG_INPUT,
+            lightcolor=ACCENT,
+            darkcolor=ACCENT,
+            thickness=6,
+        )
+
+    def _make_card(self, parent: tk.Widget) -> tk.Frame:
+        return tk.Frame(
+            parent,
+            bg=BG_CARD,
+            highlightthickness=1,
+            highlightbackground=BORDER_SOFT,
+            padx=18,
+            pady=14,
+        )
+
+    def _make_button(
+        self,
+        parent: tk.Widget,
+        text: str,
+        command: Any,
+        primary: bool = False,
+        state: str = "normal",
+    ) -> tk.Button:
+        bg = ACCENT if primary else BTN_SOFT
+        hover = ACCENT_HOVER if primary else BTN_SOFT_HOVER
+        fg = "#eef4f4" if primary else FG_PRIMARY
+        font = ("Segoe UI", 10, "bold") if primary else ("Segoe UI", 9)
+        padx = 20 if primary else 14
+        pady = 9 if primary else 6
+
+        btn = tk.Button(
+            parent,
+            text=text,
+            command=command,
+            bg=bg,
+            fg=fg,
+            activebackground=hover,
+            activeforeground=fg,
+            disabledforeground=FG_MUTED,
+            relief="flat",
+            bd=0,
+            cursor="hand2" if state == "normal" else "arrow",
+            font=font,
+            padx=padx,
+            pady=pady,
+            state=state,
+        )
+        btn.bind("<Enter>", lambda _e: btn.configure(bg=hover) if btn["state"] == "normal" else None)
+        btn.bind("<Leave>", lambda _e: btn.configure(bg=bg) if btn["state"] == "normal" else None)
+        return btn
 
     def _build_ui(self) -> None:
-        container = ttk.Frame(self, style="Main.TFrame", padding=18)
+        container = tk.Frame(self, bg=BG_MAIN, padx=24, pady=20)
         container.pack(fill="both", expand=True)
         container.columnconfigure(0, weight=1)
         container.rowconfigure(4, weight=1)
 
         # 1. Header
-        header = ttk.Frame(container, style="Main.TFrame")
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 12))
-        ttk.Label(header, text="AlapHD", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(
+        header = tk.Frame(container, bg=BG_MAIN)
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 14))
+        tk.Label(header, text="AlapHD", bg=BG_MAIN, fg=FG_PRIMARY, font=("Segoe UI", 18, "bold")).pack(anchor="w")
+        tk.Label(
             header,
-            text="Potong video tanpa re-encoding (stream copy) — resolusi, FPS, dan kualitas tetap 100% asli.",
-            style="Subtitle.TLabel",
+            text="Potong bagian video dengan cepat sambil menjaga resolusi, FPS, dan kejernihan tetap 100% asli.",
+            bg=BG_MAIN,
+            fg=FG_MUTED,
+            font=("Segoe UI", 9),
         ).pack(anchor="w", pady=(2, 0))
 
-        # 2. File Card
-        file_card = ttk.Frame(container, style="Card.TFrame", padding=14)
-        file_card.grid(row=1, column=0, sticky="ew", pady=(0, 10))
+        # 2. Card 1 — File Video
+        file_card = self._make_card(container)
+        file_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
         file_card.columnconfigure(1, weight=1)
 
-        ttk.Label(file_card, text="File Video", style="Section.TLabel").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
-
-        ttk.Label(file_card, text="Video Sumber", style="Field.TLabel").grid(row=1, column=0, sticky="w", padx=(0, 10), pady=4)
-        self.input_entry = ttk.Entry(file_card, textvariable=self.input_var)
-        self.input_entry.grid(row=1, column=1, sticky="ew", pady=4)
-        ttk.Button(file_card, text="Pilih Video...", style="Secondary.TButton", command=self._choose_input).grid(
-            row=1, column=2, padx=(8, 0), pady=4
+        tk.Label(file_card, text="1. Pilih Video", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 10)
         )
 
-        ttk.Label(file_card, text="File Output", style="Field.TLabel").grid(row=2, column=0, sticky="w", padx=(0, 10), pady=4)
-        self.output_entry = ttk.Entry(file_card, textvariable=self.output_var)
-        self.output_entry.grid(row=2, column=1, sticky="ew", pady=4)
-        ttk.Button(file_card, text="Simpan Sebagai...", style="Secondary.TButton", command=self._choose_output).grid(
-            row=2, column=2, padx=(8, 0), pady=4
+        tk.Label(file_card, text="Video Sumber", bg=BG_CARD, fg=FG_SECONDARY, font=("Segoe UI", 9)).grid(
+            row=1, column=0, sticky="w", padx=(0, 12), pady=4
         )
+        ttk.Entry(file_card, textvariable=self.input_var, style="Soft.TEntry").grid(row=1, column=1, sticky="ew", pady=4)
+        self._make_button(file_card, "Pilih File...", self._choose_input).grid(row=1, column=2, padx=(10, 0), pady=4)
 
-        ttk.Label(file_card, text="Info Sumber", style="Field.TLabel").grid(row=3, column=0, sticky="w", padx=(0, 10), pady=(8, 0))
-        ttk.Label(file_card, textvariable=self.info_var, style="Info.TLabel").grid(
-            row=3, column=1, columnspan=2, sticky="w", pady=(8, 0)
+        tk.Label(file_card, text="Simpan Hasil", bg=BG_CARD, fg=FG_SECONDARY, font=("Segoe UI", 9)).grid(
+            row=2, column=0, sticky="w", padx=(0, 12), pady=4
         )
+        ttk.Entry(file_card, textvariable=self.output_var, style="Soft.TEntry").grid(row=2, column=1, sticky="ew", pady=4)
+        self._make_button(file_card, "Ubah Lokasi...", self._choose_output).grid(row=2, column=2, padx=(10, 0), pady=4)
 
-        # 3. Trim Settings Card
-        trim_card = ttk.Frame(container, style="Card.TFrame", padding=14)
-        trim_card.grid(row=2, column=0, sticky="ew", pady=(0, 10))
+        info_pill = tk.Frame(file_card, bg=BG_SUBTLE, padx=12, pady=7)
+        info_pill.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(10, 0))
+        tk.Label(info_pill, textvariable=self.info_var, bg=BG_SUBTLE, fg=FG_SECONDARY, font=("Segoe UI", 9)).pack(anchor="w")
+
+        # 3. Card 2 — Waktu Potong
+        trim_card = self._make_card(container)
+        trim_card.grid(row=2, column=0, sticky="ew", pady=(0, 12))
         trim_card.columnconfigure(3, weight=1)
 
-        ttk.Label(trim_card, text="Pengaturan Potong", style="Section.TLabel").grid(
-            row=0, column=0, columnspan=4, sticky="w", pady=(0, 8)
+        tk.Label(trim_card, text="2. Atur Bagian Video", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, columnspan=4, sticky="w", pady=(0, 10)
         )
 
-        ttk.Label(trim_card, text="Mulai (detik / HH:MM:SS)", style="Field.TLabel").grid(row=1, column=0, sticky="w", padx=(0, 10))
-        self.start_entry = ttk.Entry(trim_card, textvariable=self.start_var, width=16)
-        self.start_entry.grid(row=1, column=1, sticky="w")
+        tk.Label(trim_card, text="Mulai dari", bg=BG_CARD, fg=FG_SECONDARY, font=("Segoe UI", 9)).grid(
+            row=1, column=0, sticky="w", padx=(0, 10)
+        )
+        ttk.Entry(trim_card, textvariable=self.start_var, width=15, style="Soft.TEntry").grid(row=1, column=1, sticky="w")
 
-        ttk.Label(trim_card, text="Selesai", style="Field.TLabel").grid(row=1, column=2, sticky="w", padx=(20, 10))
-        end_box = ttk.Frame(trim_card, style="Card.TFrame")
+        tk.Label(trim_card, text="Sampai", bg=BG_CARD, fg=FG_SECONDARY, font=("Segoe UI", 9)).grid(
+            row=1, column=2, sticky="w", padx=(22, 10)
+        )
+        end_box = tk.Frame(trim_card, bg=BG_CARD)
         end_box.grid(row=1, column=3, sticky="w")
-        self.end_entry = ttk.Entry(end_box, textvariable=self.end_var, width=16, state="disabled")
+        self.end_entry = ttk.Entry(end_box, textvariable=self.end_var, width=15, state="disabled", style="Soft.TEntry")
         self.end_entry.pack(side="left")
         ttk.Checkbutton(
             end_box,
             text="Sampai akhir video",
             variable=self.to_end_var,
             command=self._toggle_end_entry,
-        ).pack(side="left", padx=(10, 0))
+            style="Soft.TCheckbutton",
+        ).pack(side="left", padx=(12, 0))
+
+        tk.Label(
+            trim_card,
+            text="Format waktu: detik (contoh: 90 atau 1.57) atau HH:MM:SS (contoh: 00:01:57)",
+            bg=BG_CARD,
+            fg=FG_MUTED,
+            font=("Segoe UI", 8),
+        ).grid(row=2, column=0, columnspan=4, sticky="w", pady=(6, 8))
 
         ttk.Checkbutton(
             trim_card,
-            text="Optimasi Faststart (-movflags +faststart) — disarankan untuk TikTok & pemutar web",
+            text="Optimalkan agar langsung terputar saat diupload ke TikTok / Web (Faststart)",
             variable=self.faststart_var,
-        ).grid(row=2, column=0, columnspan=4, sticky="w", pady=(10, 0))
+            style="Soft.TCheckbutton",
+        ).grid(row=3, column=0, columnspan=4, sticky="w")
 
-        # 4. Actions & Progress
-        action_bar = ttk.Frame(container, style="Main.TFrame")
-        action_bar.grid(row=3, column=0, sticky="ew", pady=(0, 10))
-        action_bar.columnconfigure(2, weight=1)
+        # 4. Action Row
+        action_row = tk.Frame(container, bg=BG_MAIN)
+        action_row.grid(row=3, column=0, sticky="ew", pady=(2, 14))
+        action_row.columnconfigure(2, weight=1)
 
-        self.run_btn = ttk.Button(action_bar, text="Potong Video (Lossless)", style="Primary.TButton", command=self._start_trim)
+        self.run_btn = self._make_button(action_row, "Potong Video", self._start_trim, primary=True)
         self.run_btn.grid(row=0, column=0, sticky="w")
 
-        self.open_dir_btn = ttk.Button(
-            action_bar,
-            text="Buka Folder Output",
-            style="Secondary.TButton",
+        self.open_dir_btn = self._make_button(
+            action_row,
+            "Buka Folder Hasil",
+            self._open_output_folder,
+            primary=False,
             state="disabled",
-            command=self._open_output_folder,
         )
-        self.open_dir_btn.grid(row=0, column=1, padx=(8, 12))
+        self.open_dir_btn.grid(row=0, column=1, padx=(10, 16))
 
-        status_box = ttk.Frame(action_bar, style="Main.TFrame")
+        status_box = tk.Frame(action_row, bg=BG_MAIN)
         status_box.grid(row=0, column=2, sticky="ew")
         status_box.columnconfigure(0, weight=1)
-        self.progress = ttk.Progressbar(status_box, mode="indeterminate")
-        self.progress.grid(row=0, column=0, sticky="ew", pady=(0, 3))
-        ttk.Label(status_box, textvariable=self.status_var, style="Status.TLabel").grid(row=1, column=0, sticky="w")
+        self.progress = ttk.Progressbar(status_box, mode="indeterminate", style="Soft.Horizontal.TProgressbar")
+        self.progress.grid(row=0, column=0, sticky="ew", pady=(0, 4))
+        tk.Label(status_box, textvariable=self.status_var, bg=BG_MAIN, fg=FG_MUTED, font=("Segoe UI", 9), anchor="w").grid(
+            row=1, column=0, sticky="w"
+        )
 
-        # 5. Comparison & Log Tabs
-        notebook = ttk.Notebook(container)
+        # 5. Results Notebook (Friendly summary first, detailed specs optional)
+        notebook = ttk.Notebook(container, style="Soft.TNotebook")
         notebook.grid(row=4, column=0, sticky="nsew")
 
-        spec_tab = ttk.Frame(notebook, style="Card.TFrame", padding=8)
-        spec_tab.columnconfigure(0, weight=1)
-        spec_tab.rowconfigure(0, weight=1)
-        notebook.add(spec_tab, text="Perbandingan Spesifikasi")
+        # Tab 1: Ringkasan Hasil
+        summary_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=18, pady=14)
+        summary_tab.columnconfigure(1, weight=1)
+        summary_tab.columnconfigure(2, weight=1)
+        notebook.add(summary_tab, text="Ringkasan Hasil")
 
-        self.tree = ttk.Treeview(spec_tab, columns=("spec", "orig", "out"), show="headings")
+        tk.Label(summary_tab, text="", bg=BG_CARD).grid(row=0, column=0, sticky="w", pady=(0, 8))
+        tk.Label(summary_tab, text="Video Asli", bg=BG_CARD, fg=FG_MUTED, font=("Segoe UI", 9, "bold")).grid(
+            row=0, column=1, sticky="w", pady=(0, 8)
+        )
+        tk.Label(summary_tab, text="Hasil Potongan", bg=BG_CARD, fg=STATUS_OK, font=("Segoe UI", 9, "bold")).grid(
+            row=0, column=2, sticky="w", pady=(0, 8)
+        )
+
+        summary_rows = [
+            ("res", "Resolusi"),
+            ("fps", "Frame Rate"),
+            ("dur", "Durasi"),
+            ("size", "Ukuran File"),
+            ("codec", "Format Video"),
+        ]
+        for idx, (key, title) in enumerate(summary_rows, start=1):
+            tk.Label(summary_tab, text=title, bg=BG_CARD, fg=FG_SECONDARY, font=("Segoe UI", 9)).grid(
+                row=idx, column=0, sticky="w", padx=(0, 24), pady=5
+            )
+            lbl_orig = tk.Label(summary_tab, text="—", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 9))
+            lbl_orig.grid(row=idx, column=1, sticky="w", pady=5)
+            lbl_out = tk.Label(summary_tab, text="—", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 9))
+            lbl_out.grid(row=idx, column=2, sticky="w", pady=5)
+            self._summary_labels[key] = (lbl_orig, lbl_out)
+
+        self.quality_badge = tk.Label(
+            summary_tab,
+            text="Kualitas gambar dan audio disalin utuh tanpa kompresi ulang.",
+            bg=BG_SUBTLE,
+            fg=FG_SECONDARY,
+            font=("Segoe UI", 9),
+            padx=12,
+            pady=8,
+            anchor="w",
+        )
+        self.quality_badge.grid(row=len(summary_rows) + 1, column=0, columnspan=3, sticky="ew", pady=(12, 0))
+
+        # Tab 2: Detail Teknis
+        detail_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=10, pady=10)
+        detail_tab.columnconfigure(0, weight=1)
+        detail_tab.rowconfigure(0, weight=1)
+        notebook.add(detail_tab, text="Detail Teknis")
+
+        self.tree = ttk.Treeview(detail_tab, columns=("spec", "orig", "out"), show="headings", style="Soft.Treeview")
         self.tree.heading("spec", text="Spesifikasi")
         self.tree.heading("orig", text="Video Asli")
-        self.tree.heading("out", text="Video Output")
-        self.tree.column("spec", width=180, anchor="w")
-        self.tree.column("orig", width=310, anchor="w")
-        self.tree.column("out", width=310, anchor="w")
+        self.tree.heading("out", text="Hasil Potongan")
+        self.tree.column("spec", width=170, anchor="w")
+        self.tree.column("orig", width=290, anchor="w")
+        self.tree.column("out", width=290, anchor="w")
 
-        tree_scroll = ttk.Scrollbar(spec_tab, orient="vertical", command=self.tree.yview)
+        tree_scroll = ttk.Scrollbar(detail_tab, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=tree_scroll.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
         tree_scroll.grid(row=0, column=1, sticky="ns")
 
-        log_tab = ttk.Frame(notebook, style="Card.TFrame", padding=8)
+        # Tab 3: Log
+        log_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=10, pady=10)
         log_tab.columnconfigure(0, weight=1)
         log_tab.rowconfigure(0, weight=1)
-        notebook.add(log_tab, text="Log & Catatan Teknis")
+        notebook.add(log_tab, text="Log Proses")
 
         self.log_text = tk.Text(
             log_tab,
             bg=BG_INPUT,
-            fg=FG_PRIMARY,
+            fg=FG_SECONDARY,
             insertbackground=FG_PRIMARY,
             relief="flat",
             font=("Consolas", 9),
             wrap="word",
+            padx=10,
+            pady=10,
             state="disabled",
         )
         log_scroll = ttk.Scrollbar(log_tab, orient="vertical", command=self.log_text.yview)
@@ -312,27 +439,25 @@ class AlapHDApp(tk.Tk):
         self.log_text.grid(row=0, column=0, sticky="nsew")
         log_scroll.grid(row=0, column=1, sticky="ns")
 
-        # 6. Footer (Tool paths)
-        footer = ttk.Frame(container, style="Main.TFrame")
-        footer.grid(row=5, column=0, sticky="ew", pady=(8, 0))
+        # 6. Footer
+        footer = tk.Frame(container, bg=BG_MAIN)
+        footer.grid(row=5, column=0, sticky="ew", pady=(10, 0))
         footer.columnconfigure(0, weight=1)
 
         self.tool_status_label = tk.Label(footer, bg=BG_MAIN, fg=FG_MUTED, font=("Segoe UI", 8), anchor="w")
         self.tool_status_label.grid(row=0, column=0, sticky="w")
-        ttk.Button(footer, text="Atur FFmpeg", style="Secondary.TButton", command=lambda: self._pick_tool("ffmpeg")).grid(
-            row=0, column=1, padx=(6, 0)
-        )
-        ttk.Button(footer, text="Atur FFprobe", style="Secondary.TButton", command=lambda: self._pick_tool("ffprobe")).grid(
-            row=0, column=2, padx=(6, 0)
-        )
+        self._make_button(footer, "Lokasi FFmpeg", lambda: self._pick_tool("ffmpeg")).grid(row=0, column=1, padx=(6, 0))
+        self._make_button(footer, "Lokasi FFprobe", lambda: self._pick_tool("ffprobe")).grid(row=0, column=2, padx=(6, 0))
 
     def _refresh_tool_footer(self) -> None:
-        ff_ok = "OK" if self.ffmpeg_path else "TIDAK DITEMUKAN"
-        fp_ok = "OK" if self.ffprobe_path else "TIDAK DITEMUKAN"
-        self.tool_status_label.configure(
-            text=f"FFmpeg: {ff_ok} | FFprobe: {fp_ok}",
-            fg=FG_MUTED if (self.ffmpeg_path and self.ffprobe_path) else DANGER,
-        )
+        if self.ffmpeg_path and self.ffprobe_path:
+            self.tool_status_label.configure(text="Mesin video siap (FFmpeg & FFprobe terdeteksi)", fg=STATUS_OK)
+        else:
+            missing = [n for n, p in (("FFmpeg", self.ffmpeg_path), ("FFprobe", self.ffprobe_path)) if not p]
+            self.tool_status_label.configure(
+                text=f"Komponen belum ditemukan: {', '.join(missing)} — pilih manual di kanan.",
+                fg=STATUS_WARN,
+            )
 
     def _pick_tool(self, tool_name: str) -> None:
         selected = filedialog.askopenfilename(
@@ -348,10 +473,7 @@ class AlapHDApp(tk.Tk):
         self._refresh_tool_footer()
 
     def _toggle_end_entry(self) -> None:
-        if self.to_end_var.get():
-            self.end_entry.configure(state="disabled")
-        else:
-            self.end_entry.configure(state="normal")
+        self.end_entry.configure(state="disabled" if self.to_end_var.get() else "normal")
 
     def _choose_input(self) -> None:
         selected = filedialog.askopenfilename(title="Pilih Video Sumber", filetypes=VIDEO_FILETYPES)
@@ -359,19 +481,15 @@ class AlapHDApp(tk.Tk):
             return
         src = Path(selected)
         self.input_var.set(str(src))
-
-        suggested = src.with_name(f"{src.stem}_trimmed{src.suffix}")
-        self.output_var.set(str(suggested))
+        self.output_var.set(str(src.with_name(f"{src.stem}_trimmed{src.suffix}")))
         self._probe_input_async(src)
 
     def _choose_output(self) -> None:
         current_out = Path(self.output_var.get()) if self.output_var.get().strip() else None
-        initial_dir = str(current_out.parent) if current_out else None
-        initial_file = current_out.name if current_out else "output_trimmed.mp4"
         selected = filedialog.asksaveasfilename(
-            title="Simpan Video Output",
-            initialdir=initial_dir,
-            initialfile=initial_file,
+            title="Simpan Video Hasil",
+            initialdir=str(current_out.parent) if current_out else None,
+            initialfile=current_out.name if current_out else "output_trimmed.mp4",
             defaultextension=".mp4",
             filetypes=VIDEO_FILETYPES,
         )
@@ -380,15 +498,14 @@ class AlapHDApp(tk.Tk):
 
     def _probe_input_async(self, src: Path) -> None:
         if not self.ffprobe_path:
-            self.info_var.set("FFprobe tidak ditemukan — tidak dapat membaca info video.")
+            self.info_var.set("FFprobe belum tersedia — info video tidak dapat dibaca otomatis.")
             return
-        self.info_var.set("Membaca metadata video...")
+        self.info_var.set("Memeriksa detail video...")
 
         def worker() -> None:
             try:
                 data = probe_file(self.ffprobe_path or "", src)
-                specs = extract_specs(data)
-                self._ui_queue.put(("probe_ok", specs))
+                self._ui_queue.put(("probe_ok", extract_specs(data)))
             except Exception as exc:
                 self._ui_queue.put(("probe_err", str(exc)))
 
@@ -410,8 +527,8 @@ class AlapHDApp(tk.Tk):
             return
         if not self.ffmpeg_path or not self.ffprobe_path:
             messagebox.showerror(
-                "FFmpeg / FFprobe Tidak Ditemukan",
-                "Pastikan FFmpeg dan FFprobe tersedia di PATH atau pilih lokasinya melalui tombol di kanan bawah.",
+                "Komponen Video Belum Siap",
+                "Pastikan FFmpeg dan FFprobe tersedia, atau pilih lokasinya melalui tombol di kanan bawah.",
             )
             return
 
@@ -421,14 +538,14 @@ class AlapHDApp(tk.Tk):
         end_str = None if self.to_end_var.get() else self.end_var.get().strip()
 
         if not input_str or not output_str:
-            messagebox.showwarning("Input Belum Lengkap", "Pilih video sumber dan tentukan lokasi file output.")
+            messagebox.showwarning("Belum Lengkap", "Pilih video sumber dan lokasi penyimpanan terlebih dahulu.")
             return
 
-        self._set_busy(True, "Memproses stream copy...")
+        self._set_busy(True, "Sedang memotong video tanpa mengurangi kualitas...")
         self._clear_log()
         self._append_log(f"Input : {input_str}")
         self._append_log(f"Output: {output_str}")
-        self._append_log(f"Mulai : {start_str} | Selesai: {end_str or 'akhir video'}")
+        self._append_log(f"Mulai : {start_str} | Sampai: {end_str or 'akhir video'}")
 
         ffmpeg_bin = self.ffmpeg_path
         ffprobe_bin = self.ffprobe_path
@@ -454,13 +571,36 @@ class AlapHDApp(tk.Tk):
     def _set_busy(self, busy: bool, status: str) -> None:
         self._is_busy = busy
         self.status_var.set(status)
-        self.run_btn.configure(state="disabled" if busy else "normal")
         if busy:
+            self.run_btn.configure(state="disabled", bg=ACCENT_DISABLED, cursor="arrow")
             self.progress.start(12)
         else:
+            self.run_btn.configure(state="normal", bg=ACCENT, cursor="hand2")
             self.progress.stop()
 
-    def _populate_comparison(self, orig: dict[str, Any], out: dict[str, Any]) -> None:
+    def _populate_results(self, orig: dict[str, Any], out: dict[str, Any]) -> None:
+        orig_dur = format_duration(orig["duration_sec"]) if orig.get("duration_sec") else "N/A"
+        out_dur = format_duration(out["duration_sec"]) if out.get("duration_sec") else "N/A"
+        orig_mb = f"{orig['file_size_bytes'] / (1024 * 1024):.2f} MB" if orig.get("file_size_bytes") else "N/A"
+        out_mb = f"{out['file_size_bytes'] / (1024 * 1024):.2f} MB" if out.get("file_size_bytes") else "N/A"
+
+        summary_values = {
+            "res": (orig.get("video_resolution", "N/A"), out.get("video_resolution", "N/A")),
+            "fps": (orig.get("video_frame_rate", "N/A"), out.get("video_frame_rate", "N/A")),
+            "dur": (orig_dur, out_dur),
+            "size": (orig_mb, out_mb),
+            "codec": (orig.get("video_codec", "N/A"), out.get("video_codec", "N/A")),
+        }
+        for key, (val_orig, val_out) in summary_values.items():
+            lbl_orig, lbl_out = self._summary_labels[key]
+            lbl_orig.configure(text=val_orig)
+            lbl_out.configure(text=val_out)
+
+        self.quality_badge.configure(
+            text="Berhasil: resolusi, frame rate, dan kualitas visual tetap 100% identik dengan video asli.",
+            fg=STATUS_OK,
+        )
+
         for item in self.tree.get_children():
             self.tree.delete(item)
         for key, label in SPEC_LABELS:
@@ -475,28 +615,28 @@ class AlapHDApp(tk.Tk):
                     dur = format_duration(specs["duration_sec"]) if specs["duration_sec"] else "N/A"
                     size_mb = specs["file_size_bytes"] / (1024 * 1024)
                     self.info_var.set(
-                        f"{specs['video_resolution']} | {specs['video_frame_rate']} | "
-                        f"Durasi {dur} | {size_mb:.2f} MB"
+                        f"{specs['video_resolution']}  ·  {specs['video_frame_rate']}  ·  "
+                        f"Durasi {dur}  ·  {size_mb:.2f} MB"
                     )
                 elif kind == "probe_err":
-                    self.info_var.set(f"Gagal membaca metadata: {payload}")
+                    self.info_var.set(f"Gagal membaca detail video: {payload}")
                 elif kind == "trim_ok":
                     result: TrimResult = payload
-                    self._set_busy(False, f"Selesai dalam {result.elapsed_sec:.2f} detik.")
+                    self._set_busy(False, f"Selesai dalam {result.elapsed_sec:.2f} detik. Video siap digunakan.")
                     self._last_output = result.output_path
-                    self.open_dir_btn.configure(state="normal")
-                    self._populate_comparison(result.orig_specs, result.out_specs)
+                    self.open_dir_btn.configure(state="normal", cursor="hand2")
+                    self._populate_results(result.orig_specs, result.out_specs)
                     self._append_log("\nPerintah FFmpeg:")
                     self._append_log(" ".join(result.command))
                     self._append_log(f"\nSelesai dalam {result.elapsed_sec:.2f} detik.")
                     self._append_log(
-                        "Catatan GOP/Keyframe: Stream copy tanpa re-encode memotong mulai dari keyframe terdekat "
+                        "Catatan Keyframe: Karena tanpa re-encode, pemotongan dimulai dari keyframe terdekat "
                         "sebelum waktu mulai yang diminta."
                     )
                 elif kind == "trim_err":
-                    self._set_busy(False, "Gagal memproses video.")
+                    self._set_busy(False, "Proses gagal. Periksa pesan error.")
                     self._append_log(f"\nERROR:\n{payload}")
-                    messagebox.showerror("Gagal Memproses Video", str(payload))
+                    messagebox.showerror("Gagal Memotong Video", str(payload))
         except queue.Empty:
             pass
         finally:
