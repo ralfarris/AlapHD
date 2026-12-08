@@ -71,9 +71,17 @@ class AlapHDApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("AlapHD")
-        self.geometry("820x690")
-        self.minsize(720, 600)
+
+        dpi_scale = max(1.0, self.winfo_fpixels("1i") / 96.0)
+        win_w = min(int(880 * dpi_scale), int(self.winfo_screenwidth() * 0.92))
+        win_h = min(int(780 * dpi_scale), int(self.winfo_screenheight() * 0.90))
+        min_w = min(int(760 * dpi_scale), win_w)
+        min_h = min(int(680 * dpi_scale), win_h)
+
+        self.geometry(f"{win_w}x{win_h}")
+        self.minsize(min_w, min_h)
         self.configure(bg=BG_MAIN)
+        self._dpi_scale = dpi_scale
 
         self._ui_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._is_busy = False
@@ -88,7 +96,7 @@ class AlapHDApp(tk.Tk):
         self.end_var = tk.StringVar(value="")
         self.to_end_var = tk.BooleanVar(value=True)
         self.faststart_var = tk.BooleanVar(value=True)
-        self.status_var = tk.StringVar(value="Pilih video untuk mulai memotong tanpa mengurangi kualitas.")
+        self.status_var = tk.StringVar(value="Pilih video untuk memulai.")
         self.info_var = tk.StringVar(value="Belum ada video yang dipilih")
 
         self._summary_labels: dict[str, tuple[tk.Label, tk.Label]] = {}
@@ -238,10 +246,10 @@ class AlapHDApp(tk.Tk):
         return btn
 
     def _build_ui(self) -> None:
-        container = tk.Frame(self, bg=BG_MAIN, padx=24, pady=20)
+        container = tk.Frame(self, bg=BG_MAIN, padx=22, pady=16)
         container.pack(fill="both", expand=True)
         container.columnconfigure(0, weight=1)
-        container.rowconfigure(4, weight=1)
+        container.rowconfigure(4, weight=1, minsize=int(220 * self._dpi_scale))
 
         # 1. Header
         header = tk.Frame(container, bg=BG_MAIN)
@@ -319,7 +327,7 @@ class AlapHDApp(tk.Tk):
 
         ttk.Checkbutton(
             trim_card,
-            text="Optimalkan agar langsung terputar saat diupload ke TikTok / Web (Faststart)",
+            text="Optimalkan untuk upload TikTok / Web (Faststart)",
             variable=self.faststart_var,
             style="Soft.TCheckbutton",
         ).grid(row=3, column=0, columnspan=4, sticky="w")
@@ -346,8 +354,20 @@ class AlapHDApp(tk.Tk):
         status_box.columnconfigure(0, weight=1)
         self.progress = ttk.Progressbar(status_box, mode="indeterminate", style="Soft.Horizontal.TProgressbar")
         self.progress.grid(row=0, column=0, sticky="ew", pady=(0, 4))
-        tk.Label(status_box, textvariable=self.status_var, bg=BG_MAIN, fg=FG_MUTED, font=("Segoe UI", 9), anchor="w").grid(
-            row=1, column=0, sticky="w"
+        self.status_label = tk.Label(
+            status_box,
+            textvariable=self.status_var,
+            bg=BG_MAIN,
+            fg=FG_MUTED,
+            font=("Segoe UI", 9),
+            anchor="w",
+            justify="left",
+            wraplength=int(360 * self._dpi_scale),
+        )
+        self.status_label.grid(row=1, column=0, sticky="ew")
+        status_box.bind(
+            "<Configure>",
+            lambda e: self.status_label.configure(wraplength=max(180, e.width - 8)),
         )
 
         # 5. Results Notebook (Friendly summary first, detailed specs optional)
