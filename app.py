@@ -74,9 +74,9 @@ class AlapHDApp(tk.Tk):
 
         dpi_scale = max(1.0, self.winfo_fpixels("1i") / 96.0)
         win_w = min(int(840 * dpi_scale), int(self.winfo_screenwidth() * 0.92))
-        win_h = min(int(560 * dpi_scale), int(self.winfo_screenheight() * 0.90))
+        win_h = min(int(520 * dpi_scale), int(self.winfo_screenheight() * 0.90))
         min_w = min(int(720 * dpi_scale), win_w)
-        min_h = min(int(500 * dpi_scale), win_h)
+        min_h = min(int(470 * dpi_scale), win_h)
 
         self.geometry(f"{win_w}x{win_h}")
         self.minsize(min_w, min_h)
@@ -98,7 +98,6 @@ class AlapHDApp(tk.Tk):
         self.start_var = tk.StringVar(value="00:00:00")
         self.end_var = tk.StringVar(value="")
         self.to_end_var = tk.BooleanVar(value=True)
-        self.faststart_var = tk.BooleanVar(value=True)
         self.status_var = tk.StringVar(value="Pilih video untuk memulai.")
         self.info_var = tk.StringVar(value="Belum ada video yang dipilih")
 
@@ -344,7 +343,7 @@ class AlapHDApp(tk.Tk):
         trim_card.grid(row=1, column=0, sticky="ew", pady=(0, 14))
         trim_card.columnconfigure(3, weight=1)
 
-        tk.Label(trim_card, text="2. Atur Bagian Video", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 10, "bold")).grid(
+        tk.Label(trim_card, text="2. Potong video (bila diperlukan)", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 10, "bold")).grid(
             row=0, column=0, columnspan=4, sticky="w", pady=(0, 10)
         )
 
@@ -374,14 +373,7 @@ class AlapHDApp(tk.Tk):
             bg=BG_CARD,
             fg=FG_MUTED,
             font=("Segoe UI", 8),
-        ).grid(row=2, column=0, columnspan=4, sticky="w", pady=(8, 8))
-
-        ttk.Checkbutton(
-            trim_card,
-            text="Optimalkan untuk upload TikTok / Web (Faststart)",
-            variable=self.faststart_var,
-            style="Soft.TCheckbutton",
-        ).grid(row=3, column=0, columnspan=4, sticky="w")
+        ).grid(row=2, column=0, columnspan=4, sticky="w", pady=(8, 0))
 
         # Action Row
         action_row = tk.Frame(page, bg=BG_MAIN)
@@ -632,7 +624,6 @@ class AlapHDApp(tk.Tk):
 
         ffmpeg_bin = self.ffmpeg_path
         ffprobe_bin = self.ffprobe_path
-        faststart = self.faststart_var.get()
 
         def worker() -> None:
             try:
@@ -643,7 +634,7 @@ class AlapHDApp(tk.Tk):
                     output_path=output_str,
                     start_time=start_str,
                     end_time=end_str,
-                    faststart=faststart,
+                    faststart=True,
                 )
                 self._ui_queue.put(("trim_ok", result))
             except Exception as exc:
