@@ -65,6 +65,70 @@ def _enable_windows_dpi_awareness() -> None:
             pass
 
 
+class CircleToggle(tk.Frame):
+    """Circular radio-style toggle widget (outer ring + black center when active)."""
+
+    def __init__(
+        self,
+        parent: tk.Widget,
+        text: str,
+        variable: tk.BooleanVar,
+        command: Any = None,
+        dpi_scale: float = 1.0,
+    ) -> None:
+        super().__init__(parent, bg=BG_CARD, cursor="hand2")
+        self._var = variable
+        self._command = command
+        self._size = max(18, int(18 * dpi_scale))
+
+        self._canvas = tk.Canvas(
+            self,
+            width=self._size,
+            height=self._size,
+            bg=BG_CARD,
+            highlightthickness=0,
+            bd=0,
+            cursor="hand2",
+        )
+        self._canvas.pack(side="left")
+
+        self._label = tk.Label(
+            self,
+            text=text,
+            bg=BG_CARD,
+            fg=FG_SECONDARY,
+            font=("Segoe UI", 9),
+            cursor="hand2",
+        )
+        self._label.pack(side="left", padx=(7, 0))
+
+        for widget in (self, self._canvas, self._label):
+            widget.bind("<Button-1>", self._on_click)
+        self._var.trace_add("write", lambda *_: self._redraw())
+        self._redraw()
+
+    def _on_click(self, _event: Any = None) -> None:
+        self._var.set(not self._var.get())
+        if self._command:
+            self._command()
+
+    def _redraw(self) -> None:
+        self._canvas.delete("all")
+        s = self._size
+        pad = 2
+        if self._var.get():
+            # Outer ring + light inner ring + black center dot
+            self._canvas.create_oval(pad, pad, s - pad, s - pad, outline=ACCENT_HOVER, width=2, fill="#dce3ea")
+            inner_pad = max(5, int(s * 0.28))
+            self._canvas.create_oval(
+                inner_pad, inner_pad, s - inner_pad, s - inner_pad, outline="#0d1014", fill="#0d1014"
+            )
+            self._label.configure(fg=FG_PRIMARY)
+        else:
+            self._canvas.create_oval(pad, pad, s - pad, s - pad, outline=FG_MUTED, width=1.5, fill=BG_INPUT)
+            self._label.configure(fg=FG_SECONDARY)
+
+
 class AlapHDApp(tk.Tk):
     """Main desktop window for AlapHD with separated navigation pages."""
 
@@ -359,12 +423,12 @@ class AlapHDApp(tk.Tk):
         end_box.grid(row=1, column=3, sticky="w")
         self.end_entry = ttk.Entry(end_box, textvariable=self.end_var, width=15, state="disabled", style="Soft.TEntry")
         self.end_entry.pack(side="left")
-        ttk.Checkbutton(
+        CircleToggle(
             end_box,
             text="Sampai akhir video",
             variable=self.to_end_var,
             command=self._toggle_end_entry,
-            style="Soft.TCheckbutton",
+            dpi_scale=self._dpi_scale,
         ).pack(side="left", padx=(12, 0))
 
         tk.Label(
