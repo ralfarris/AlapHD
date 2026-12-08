@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AlapHD Desktop GUI — Calm, approachable lossless video trimmer."""
+"""AlapHD Desktop GUI — Multi-page, calm lossless video trimmer."""
 
 from __future__ import annotations
 
@@ -66,17 +66,17 @@ def _enable_windows_dpi_awareness() -> None:
 
 
 class AlapHDApp(tk.Tk):
-    """Main desktop window for AlapHD."""
+    """Main desktop window for AlapHD with separated navigation pages."""
 
     def __init__(self) -> None:
         super().__init__()
         self.title("AlapHD")
 
         dpi_scale = max(1.0, self.winfo_fpixels("1i") / 96.0)
-        win_w = min(int(880 * dpi_scale), int(self.winfo_screenwidth() * 0.92))
-        win_h = min(int(780 * dpi_scale), int(self.winfo_screenheight() * 0.90))
-        min_w = min(int(760 * dpi_scale), win_w)
-        min_h = min(int(680 * dpi_scale), win_h)
+        win_w = min(int(840 * dpi_scale), int(self.winfo_screenwidth() * 0.92))
+        win_h = min(int(640 * dpi_scale), int(self.winfo_screenheight() * 0.90))
+        min_w = min(int(720 * dpi_scale), win_w)
+        min_h = min(int(560 * dpi_scale), win_h)
 
         self.geometry(f"{win_w}x{win_h}")
         self.minsize(min_w, min_h)
@@ -86,6 +86,9 @@ class AlapHDApp(tk.Tk):
         self._ui_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._is_busy = False
         self._last_output: Path | None = None
+        self._pages: dict[str, tk.Frame] = {}
+        self._nav_buttons: dict[str, tk.Button] = {}
+        self._active_page = "trim"
 
         self.ffmpeg_path = self._detect_tool("ffmpeg", FFMPEG_FALLBACKS)
         self.ffprobe_path = self._detect_tool("ffprobe", FFPROBE_FALLBACKS)
@@ -104,6 +107,7 @@ class AlapHDApp(tk.Tk):
         self._configure_styles()
         self._build_ui()
         self._refresh_tool_footer()
+        self.show_page("trim")
         self.after(100, self._poll_queue)
 
     @staticmethod
@@ -246,26 +250,73 @@ class AlapHDApp(tk.Tk):
         return btn
 
     def _build_ui(self) -> None:
-        container = tk.Frame(self, bg=BG_MAIN, padx=22, pady=16)
+        container = tk.Frame(self, bg=BG_MAIN, padx=24, pady=18)
         container.pack(fill="both", expand=True)
         container.columnconfigure(0, weight=1)
-        container.rowconfigure(4, weight=1, minsize=int(220 * self._dpi_scale))
+        container.rowconfigure(1, weight=1)
 
-        # 1. Header
-        header = tk.Frame(container, bg=BG_MAIN)
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 14))
-        tk.Label(header, text="AlapHD", bg=BG_MAIN, fg=FG_PRIMARY, font=("Segoe UI", 18, "bold")).pack(anchor="w")
+        # Top Bar: Brand + Segmented Page Switcher
+        top_bar = tk.Frame(container, bg=BG_MAIN)
+        top_bar.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        top_bar.columnconfigure(0, weight=1)
+
+        brand_box = tk.Frame(top_bar, bg=BG_MAIN)
+        brand_box.grid(row=0, column=0, sticky="w")
+        tk.Label(brand_box, text="AlapHD", bg=BG_MAIN, fg=FG_PRIMARY, font=("Segoe UI", 18, "bold")).pack(anchor="w")
         tk.Label(
-            header,
-            text="Potong bagian video dengan cepat sambil menjaga resolusi, FPS, dan kejernihan tetap 100% asli.",
+            brand_box,
+            text="Potong video tanpa menurunkan kualitas aslinya.",
             bg=BG_MAIN,
             fg=FG_MUTED,
             font=("Segoe UI", 9),
-        ).pack(anchor="w", pady=(2, 0))
+        ).pack(anchor="w", pady=(1, 0))
 
-        # 2. Card 1 — File Video
-        file_card = self._make_card(container)
-        file_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        nav_pill = tk.Frame(top_bar, bg=BG_SUBTLE, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=4, pady=4)
+        nav_pill.grid(row=0, column=1, sticky="e")
+
+        for page_id, label in (("trim", "Potong Video"), ("results", "Hasil & Detail")):
+            btn = tk.Button(
+                nav_pill,
+                text=label,
+                command=lambda pid=page_id: self.show_page(pid),
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                font=("Segoe UI", 9, "bold"),
+                padx=14,
+                pady=6,
+            )
+            btn.pack(side="left", padx=2)
+            self._nav_buttons[page_id] = btn
+
+        # Page Stack
+        page_host = tk.Frame(container, bg=BG_MAIN)
+        page_host.grid(row=1, column=0, sticky="nsew")
+        page_host.columnconfigure(0, weight=1)
+        page_host.rowconfigure(0, weight=1)
+
+        self._pages["trim"] = self._build_trim_page(page_host)
+        self._pages["results"] = self._build_results_page(page_host)
+        for frame in self._pages.values():
+            frame.grid(row=0, column=0, sticky="nsew")
+
+        # Footer
+        footer = tk.Frame(container, bg=BG_MAIN)
+        footer.grid(row=2, column=0, sticky="ew", pady=(14, 0))
+        footer.columnconfigure(0, weight=1)
+
+        self.tool_status_label = tk.Label(footer, bg=BG_MAIN, fg=FG_MUTED, font=("Segoe UI", 8), anchor="w")
+        self.tool_status_label.grid(row=0, column=0, sticky="w")
+        self._make_button(footer, "Lokasi FFmpeg", lambda: self._pick_tool("ffmpeg")).grid(row=0, column=1, padx=(6, 0))
+        self._make_button(footer, "Lokasi FFprobe", lambda: self._pick_tool("ffprobe")).grid(row=0, column=2, padx=(6, 0))
+
+    def _build_trim_page(self, parent: tk.Widget) -> tk.Frame:
+        page = tk.Frame(parent, bg=BG_MAIN)
+        page.columnconfigure(0, weight=1)
+
+        # Card 1 — Pilih Video
+        file_card = self._make_card(page)
+        file_card.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         file_card.columnconfigure(1, weight=1)
 
         tk.Label(file_card, text="1. Pilih Video", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 10, "bold")).grid(
@@ -284,13 +335,13 @@ class AlapHDApp(tk.Tk):
         ttk.Entry(file_card, textvariable=self.output_var, style="Soft.TEntry").grid(row=2, column=1, sticky="ew", pady=4)
         self._make_button(file_card, "Ubah Lokasi...", self._choose_output).grid(row=2, column=2, padx=(10, 0), pady=4)
 
-        info_pill = tk.Frame(file_card, bg=BG_SUBTLE, padx=12, pady=7)
+        info_pill = tk.Frame(file_card, bg=BG_SUBTLE, padx=12, pady=8)
         info_pill.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(10, 0))
         tk.Label(info_pill, textvariable=self.info_var, bg=BG_SUBTLE, fg=FG_SECONDARY, font=("Segoe UI", 9)).pack(anchor="w")
 
-        # 3. Card 2 — Waktu Potong
-        trim_card = self._make_card(container)
-        trim_card.grid(row=2, column=0, sticky="ew", pady=(0, 12))
+        # Card 2 — Atur Bagian Video
+        trim_card = self._make_card(page)
+        trim_card.grid(row=1, column=0, sticky="ew", pady=(0, 14))
         trim_card.columnconfigure(3, weight=1)
 
         tk.Label(trim_card, text="2. Atur Bagian Video", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 10, "bold")).grid(
@@ -323,7 +374,7 @@ class AlapHDApp(tk.Tk):
             bg=BG_CARD,
             fg=FG_MUTED,
             font=("Segoe UI", 8),
-        ).grid(row=2, column=0, columnspan=4, sticky="w", pady=(6, 8))
+        ).grid(row=2, column=0, columnspan=4, sticky="w", pady=(8, 8))
 
         ttk.Checkbutton(
             trim_card,
@@ -332,9 +383,9 @@ class AlapHDApp(tk.Tk):
             style="Soft.TCheckbutton",
         ).grid(row=3, column=0, columnspan=4, sticky="w")
 
-        # 4. Action Row
-        action_row = tk.Frame(container, bg=BG_MAIN)
-        action_row.grid(row=3, column=0, sticky="ew", pady=(2, 14))
+        # Action Row
+        action_row = tk.Frame(page, bg=BG_MAIN)
+        action_row.grid(row=2, column=0, sticky="ew", pady=(0, 12))
         action_row.columnconfigure(2, weight=1)
 
         self.run_btn = self._make_button(action_row, "Potong Video", self._start_trim, primary=True)
@@ -362,30 +413,58 @@ class AlapHDApp(tk.Tk):
             font=("Segoe UI", 9),
             anchor="w",
             justify="left",
-            wraplength=int(360 * self._dpi_scale),
+            wraplength=int(320 * self._dpi_scale),
         )
         self.status_label.grid(row=1, column=0, sticky="ew")
         status_box.bind(
             "<Configure>",
-            lambda e: self.status_label.configure(wraplength=max(180, e.width - 8)),
+            lambda e: self.status_label.configure(wraplength=max(160, e.width - 8)),
         )
 
-        # 5. Results Notebook (Friendly summary first, detailed specs optional)
-        notebook = ttk.Notebook(container, style="Soft.TNotebook")
-        notebook.grid(row=4, column=0, sticky="nsew")
+        # Quick Result Banner (links to Page 2)
+        self.result_banner = self._make_card(page)
+        self.result_banner.grid(row=3, column=0, sticky="ew")
+        self.result_banner.columnconfigure(0, weight=1)
+
+        self.banner_label = tk.Label(
+            self.result_banner,
+            text="Hasil pemotongan dan perbandingan kualitas akan muncul di halaman Hasil & Detail.",
+            bg=BG_CARD,
+            fg=FG_MUTED,
+            font=("Segoe UI", 9),
+            anchor="w",
+            justify="left",
+        )
+        self.banner_label.grid(row=0, column=0, sticky="ew")
+        self.view_detail_btn = self._make_button(
+            self.result_banner,
+            "Lihat Hasil & Detail",
+            lambda: self.show_page("results"),
+        )
+        self.view_detail_btn.grid(row=0, column=1, padx=(12, 0))
+
+        return page
+
+    def _build_results_page(self, parent: tk.Widget) -> tk.Frame:
+        page = tk.Frame(parent, bg=BG_MAIN)
+        page.columnconfigure(0, weight=1)
+        page.rowconfigure(0, weight=1)
+
+        notebook = ttk.Notebook(page, style="Soft.TNotebook")
+        notebook.grid(row=0, column=0, sticky="nsew")
 
         # Tab 1: Ringkasan Hasil
-        summary_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=18, pady=14)
+        summary_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=20, pady=16)
         summary_tab.columnconfigure(1, weight=1)
         summary_tab.columnconfigure(2, weight=1)
         notebook.add(summary_tab, text="Ringkasan Hasil")
 
-        tk.Label(summary_tab, text="", bg=BG_CARD).grid(row=0, column=0, sticky="w", pady=(0, 8))
+        tk.Label(summary_tab, text="", bg=BG_CARD).grid(row=0, column=0, sticky="w", pady=(0, 10))
         tk.Label(summary_tab, text="Video Asli", bg=BG_CARD, fg=FG_MUTED, font=("Segoe UI", 9, "bold")).grid(
-            row=0, column=1, sticky="w", pady=(0, 8)
+            row=0, column=1, sticky="w", pady=(0, 10)
         )
         tk.Label(summary_tab, text="Hasil Potongan", bg=BG_CARD, fg=STATUS_OK, font=("Segoe UI", 9, "bold")).grid(
-            row=0, column=2, sticky="w", pady=(0, 8)
+            row=0, column=2, sticky="w", pady=(0, 10)
         )
 
         summary_rows = [
@@ -397,28 +476,28 @@ class AlapHDApp(tk.Tk):
         ]
         for idx, (key, title) in enumerate(summary_rows, start=1):
             tk.Label(summary_tab, text=title, bg=BG_CARD, fg=FG_SECONDARY, font=("Segoe UI", 9)).grid(
-                row=idx, column=0, sticky="w", padx=(0, 24), pady=5
+                row=idx, column=0, sticky="w", padx=(0, 28), pady=7
             )
             lbl_orig = tk.Label(summary_tab, text="—", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 9))
-            lbl_orig.grid(row=idx, column=1, sticky="w", pady=5)
+            lbl_orig.grid(row=idx, column=1, sticky="w", pady=7)
             lbl_out = tk.Label(summary_tab, text="—", bg=BG_CARD, fg=FG_PRIMARY, font=("Segoe UI", 9))
-            lbl_out.grid(row=idx, column=2, sticky="w", pady=5)
+            lbl_out.grid(row=idx, column=2, sticky="w", pady=7)
             self._summary_labels[key] = (lbl_orig, lbl_out)
 
         self.quality_badge = tk.Label(
             summary_tab,
-            text="Kualitas gambar dan audio disalin utuh tanpa kompresi ulang.",
+            text="Belum ada proses pemotongan yang dijalankan.",
             bg=BG_SUBTLE,
             fg=FG_SECONDARY,
             font=("Segoe UI", 9),
             padx=12,
-            pady=8,
+            pady=10,
             anchor="w",
         )
-        self.quality_badge.grid(row=len(summary_rows) + 1, column=0, columnspan=3, sticky="ew", pady=(12, 0))
+        self.quality_badge.grid(row=len(summary_rows) + 1, column=0, columnspan=3, sticky="ew", pady=(16, 0))
 
         # Tab 2: Detail Teknis
-        detail_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=10, pady=10)
+        detail_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=12, pady=12)
         detail_tab.columnconfigure(0, weight=1)
         detail_tab.rowconfigure(0, weight=1)
         notebook.add(detail_tab, text="Detail Teknis")
@@ -436,8 +515,8 @@ class AlapHDApp(tk.Tk):
         self.tree.grid(row=0, column=0, sticky="nsew")
         tree_scroll.grid(row=0, column=1, sticky="ns")
 
-        # Tab 3: Log
-        log_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=10, pady=10)
+        # Tab 3: Log Proses
+        log_tab = tk.Frame(notebook, bg=BG_CARD, highlightthickness=1, highlightbackground=BORDER_SOFT, padx=12, pady=12)
         log_tab.columnconfigure(0, weight=1)
         log_tab.rowconfigure(0, weight=1)
         notebook.add(log_tab, text="Log Proses")
@@ -450,8 +529,8 @@ class AlapHDApp(tk.Tk):
             relief="flat",
             font=("Consolas", 9),
             wrap="word",
-            padx=10,
-            pady=10,
+            padx=12,
+            pady=12,
             state="disabled",
         )
         log_scroll = ttk.Scrollbar(log_tab, orient="vertical", command=self.log_text.yview)
@@ -459,15 +538,21 @@ class AlapHDApp(tk.Tk):
         self.log_text.grid(row=0, column=0, sticky="nsew")
         log_scroll.grid(row=0, column=1, sticky="ns")
 
-        # 6. Footer
-        footer = tk.Frame(container, bg=BG_MAIN)
-        footer.grid(row=5, column=0, sticky="ew", pady=(10, 0))
-        footer.columnconfigure(0, weight=1)
+        return page
 
-        self.tool_status_label = tk.Label(footer, bg=BG_MAIN, fg=FG_MUTED, font=("Segoe UI", 8), anchor="w")
-        self.tool_status_label.grid(row=0, column=0, sticky="w")
-        self._make_button(footer, "Lokasi FFmpeg", lambda: self._pick_tool("ffmpeg")).grid(row=0, column=1, padx=(6, 0))
-        self._make_button(footer, "Lokasi FFprobe", lambda: self._pick_tool("ffprobe")).grid(row=0, column=2, padx=(6, 0))
+    def show_page(self, page_id: str) -> None:
+        if page_id not in self._pages:
+            return
+        self._active_page = page_id
+        self._pages[page_id].tkraise()
+        for pid, btn in self._nav_buttons.items():
+            is_active = pid == page_id
+            btn.configure(
+                bg=ACCENT if is_active else BG_SUBTLE,
+                fg="#eef4f4" if is_active else FG_MUTED,
+                activebackground=ACCENT_HOVER if is_active else BTN_SOFT_HOVER,
+                activeforeground="#eef4f4" if is_active else FG_PRIMARY,
+            )
 
     def _refresh_tool_footer(self) -> None:
         if self.ffmpeg_path and self.ffprobe_path:
@@ -642,10 +727,16 @@ class AlapHDApp(tk.Tk):
                     self.info_var.set(f"Gagal membaca detail video: {payload}")
                 elif kind == "trim_ok":
                     result: TrimResult = payload
-                    self._set_busy(False, f"Selesai dalam {result.elapsed_sec:.2f} detik. Video siap digunakan.")
+                    self._set_busy(False, f"Selesai dalam {result.elapsed_sec:.2f} detik.")
                     self._last_output = result.output_path
                     self.open_dir_btn.configure(state="normal", cursor="hand2")
                     self._populate_results(result.orig_specs, result.out_specs)
+                    res = result.out_specs.get("video_resolution", "N/A")
+                    fps = result.out_specs.get("video_frame_rate", "N/A")
+                    self.banner_label.configure(
+                        text=f"Video selesai dipotong ({res} · {fps}) — kualitas tetap 100% asli.",
+                        fg=STATUS_OK,
+                    )
                     self._append_log("\nPerintah FFmpeg:")
                     self._append_log(" ".join(result.command))
                     self._append_log(f"\nSelesai dalam {result.elapsed_sec:.2f} detik.")
@@ -655,6 +746,10 @@ class AlapHDApp(tk.Tk):
                     )
                 elif kind == "trim_err":
                     self._set_busy(False, "Proses gagal. Periksa pesan error.")
+                    self.banner_label.configure(
+                        text="Proses gagal. Buka Hasil & Detail -> Log Proses untuk melihat detail error.",
+                        fg=STATUS_WARN,
+                    )
                     self._append_log(f"\nERROR:\n{payload}")
                     messagebox.showerror("Gagal Memotong Video", str(payload))
         except queue.Empty:
