@@ -1,0 +1,12 @@
+# Sample & output videos
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
