@@ -13,6 +13,11 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
+try:
+    from PIL import Image, ImageDraw, ImageTk
+except ImportError:  # pragma: no cover
+    Image = ImageDraw = ImageTk = None  # type: ignore[assignment]
+
 from video_engine import (
     FFMPEG_FALLBACKS,
     FFPROBE_FALLBACKS,
@@ -66,7 +71,7 @@ def _enable_windows_dpi_awareness() -> None:
 
 
 class CircleToggle(tk.Frame):
-    """Circular radio-style toggle widget (outer ring + black center when active)."""
+    """Anti-aliased circular radio-style toggle (outer ring + black center when active)."""
 
     def __init__(
         self,
@@ -79,7 +84,9 @@ class CircleToggle(tk.Frame):
         super().__init__(parent, bg=BG_CARD, cursor="hand2")
         self._var = variable
         self._command = command
-        self._size = max(18, int(18 * dpi_scale))
+        self._size = max(14, int(14 * dpi_scale))
+        self._img_on = self._render_circle_image(True)
+        self._img_off = self._render_circle_image(False)
 
         self._canvas = tk.Canvas(
             self,
@@ -100,12 +107,36 @@ class CircleToggle(tk.Frame):
             font=("Segoe UI", 9),
             cursor="hand2",
         )
-        self._label.pack(side="left", padx=(7, 0))
+        self._label.pack(side="left", padx=(6, 0))
 
         for widget in (self, self._canvas, self._label):
             widget.bind("<Button-1>", self._on_click)
         self._var.trace_add("write", lambda *_: self._redraw())
         self._redraw()
+
+    def _render_circle_image(self, checked: bool) -> Any:
+        if Image is None or ImageDraw is None or ImageTk is None:
+            return None
+        scale = 6
+        s = self._size * scale
+        img = Image.new("RGBA", (s, s), BG_CARD)
+        draw = ImageDraw.Draw(img)
+
+        pad = 1 * scale
+        if checked:
+            # Outer ring -> light inner gap -> black center dot
+            draw.ellipse([pad, pad, s - pad - 1, s - pad - 1], fill=ACCENT_HOVER)
+            gap_pad = int(s * 0.16)
+            draw.ellipse([gap_pad, gap_pad, s - gap_pad - 1, s - gap_pad - 1], fill="#dce3ea")
+            dot_pad = int(s * 0.30)
+            draw.ellipse([dot_pad, dot_pad, s - dot_pad - 1, s - dot_pad - 1], fill="#0d1014")
+        else:
+            draw.ellipse([pad, pad, s - pad - 1, s - pad - 1], fill=FG_MUTED)
+            inner_pad = int(s * 0.12)
+            draw.ellipse([inner_pad, inner_pad, s - inner_pad - 1, s - inner_pad - 1], fill=BG_INPUT)
+
+        downsampled = img.resize((self._size, self._size), Image.Resampling.LANCZOS)
+        return ImageTk.PhotoImage(downsampled)
 
     def _on_click(self, _event: Any = None) -> None:
         self._var.set(not self._var.get())
@@ -114,19 +145,23 @@ class CircleToggle(tk.Frame):
 
     def _redraw(self) -> None:
         self._canvas.delete("all")
-        s = self._size
-        pad = 2
-        if self._var.get():
-            # Outer ring + light inner ring + black center dot
-            self._canvas.create_oval(pad, pad, s - pad, s - pad, outline=ACCENT_HOVER, width=2, fill="#dce3ea")
-            inner_pad = max(5, int(s * 0.28))
-            self._canvas.create_oval(
-                inner_pad, inner_pad, s - inner_pad, s - inner_pad, outline="#0d1014", fill="#0d1014"
-            )
-            self._label.configure(fg=FG_PRIMARY)
+        checked = self._var.get()
+        img = self._img_on if checked else self._img_off
+        if img is not None:
+            self._canvas.create_image(0, 0, anchor="nw", image=img)
         else:
-            self._canvas.create_oval(pad, pad, s - pad, s - pad, outline=FG_MUTED, width=1.5, fill=BG_INPUT)
-            self._label.configure(fg=FG_SECONDARY)
+            s = self._size
+            pad = 2
+            if checked:
+                self._canvas.create_oval(pad, pad, s - pad, s - pad, outline=ACCENT_HOVER, width=2, fill="#dce3ea")
+                inner_pad = max(4, int(s * 0.30))
+                self._canvas.create_oval(
+                    inner_pad, inner_pad, s - inner_pad, s - inner_pad, outline="#0d1014", fill="#0d1014"
+                )
+            else:
+                self._canvas.create_oval(pad, pad, s - pad, s - pad, outline=FG_MUTED, width=1.5, fill=BG_INPUT)
+
+        self._label.configure(fg=FG_PRIMARY if checked else FG_SECONDARY)
 
 
 class AlapHDApp(tk.Tk):
