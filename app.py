@@ -927,8 +927,8 @@ class AlapHDApp(tk.Tk):
         win.transient(self)
         win.resizable(False, False)
 
-        w = int(560 * self._dpi_scale)
-        h = int(500 * self._dpi_scale)
+        w = int(580 * self._dpi_scale)
+        h = int(560 * self._dpi_scale)
         x = self.winfo_x() + max(0, (self.winfo_width() - w) // 2)
         y = self.winfo_y() + max(0, (self.winfo_height() - h) // 2)
         win.geometry(f"{w}x{h}+{x}+{y}")
@@ -956,32 +956,65 @@ class AlapHDApp(tk.Tk):
             wrap="word",
             font=("Segoe UI", 9),
             highlightthickness=0,
+            padx=6,
+            pady=4,
         )
         scroll = ttk.Scrollbar(card, orient="vertical", command=txt.yview)
         txt.configure(yscrollcommand=scroll.set)
         txt.grid(row=0, column=0, sticky="nsew")
         scroll.grid(row=0, column=1, sticky="ns")
 
-        txt.tag_configure("heading", foreground=FG_PRIMARY, font=("Segoe UI", 10, "bold"), spacing1=6, spacing3=4)
-        txt.tag_configure("term", foreground=STATUS_OK, font=("Segoe UI", 9, "bold"), spacing1=6)
-        txt.tag_configure("body", foreground=FG_SECONDARY, font=("Segoe UI", 9), spacing3=4)
+        txt.tag_configure("heading", foreground=FG_PRIMARY, font=("Segoe UI", 10, "bold"), spacing1=10, spacing3=6)
+        txt.tag_configure(
+            "step",
+            foreground=FG_SECONDARY,
+            font=("Segoe UI", 9),
+            lmargin1=2,
+            lmargin2=18,
+            spacing1=2,
+            spacing2=4,
+            spacing3=6,
+        )
+        txt.tag_configure("term", foreground=STATUS_OK, font=("Segoe UI", 9, "bold"), spacing1=8, spacing2=2, spacing3=2)
+        txt.tag_configure("body", foreground=FG_SECONDARY, font=("Segoe UI", 9), spacing1=0, spacing2=4, spacing3=6)
 
         sections = [
             ("heading", "Cara Pakai Singkat\n"),
-            ("body", "1. Pilih Video Sumber dan tentukan lokasi Simpan Hasil.\n"),
-            ("body", "2. Atur waktu Mulai dari / Sampai jika ingin memotong bagian tertentu. Biarkan 00:00:00 dan 'Sampai akhir video' aktif jika ingin memproses utuh.\n"),
-            ("body", "3. Klik 'Potong Video'. Setelah selesai, buka folder hasil atau cek tab 'Hasil & Detail' di kanan atas.\n\n"),
+            ("step", "1. Pilih Video Sumber dan tentukan lokasi Simpan Hasil.\n"),
+            (
+                "step",
+                "2. Atur waktu Mulai dari / Sampai jika ingin memotong bagian tertentu. Biarkan 00:00:00 dan 'Sampai akhir video' aktif jika ingin memproses utuh.\n",
+            ),
+            (
+                "step",
+                "3. Klik 'Potong Video'. Setelah selesai, buka folder hasil atau cek halaman 'Hasil & Detail' di kanan atas.\n",
+            ),
             ("heading", "Penjelasan Istilah\n"),
             ("term", "FFmpeg\n"),
-            ("body", "Mesin utama pemroses video yang menyalin dan memotong aliran gambar serta suara tanpa menurunkan kualitas.\n"),
+            (
+                "body",
+                "Mesin utama pemroses video yang menyalin dan memotong aliran gambar serta suara tanpa menurunkan kualitas.\n",
+            ),
             ("term", "FFprobe\n"),
-            ("body", "Alat pendamping FFmpeg untuk membaca detail teknis video seperti resolusi, FPS, durasi, bitrate, dan codec.\n"),
+            (
+                "body",
+                "Alat pendamping FFmpeg untuk membaca detail teknis video seperti resolusi, FPS, durasi, bitrate, dan codec.\n",
+            ),
             ("term", "Stream Copy (Tanpa Re-encode)\n"),
-            ("body", "Video dan audio disalin langsung apa adanya tanpa dikompres ulang. Hasilnya 100% identik dengan video asli dan prosesnya sangat cepat.\n"),
+            (
+                "body",
+                "Video dan audio disalin langsung apa adanya tanpa dikompres ulang. Hasilnya 100% identik dengan video asli dan prosesnya sangat cepat.\n",
+            ),
             ("term", "Faststart (Aktif Otomatis)\n"),
-            ("body", "Menata metadata MP4 di awal file agar video langsung terputar saat diunggah ke TikTok, media sosial, atau browser.\n"),
+            (
+                "body",
+                "Menata metadata MP4 di awal file agar video langsung terputar saat diunggah ke TikTok, media sosial, atau browser.\n",
+            ),
             ("term", "Catatan Titik Potong (Keyframe)\n"),
-            ("body", "Karena tanpa re-encode, pemotongan dimulai dari titik keyframe terdekat sebelum waktu mulai yang kamu masukkan, sehingga bisa bergeser tipis sepersekian detik.\n"),
+            (
+                "body",
+                "Karena tanpa re-encode, pemotongan dimulai dari titik keyframe terdekat sebelum waktu mulai yang kamu masukkan, sehingga bisa bergeser tipis sepersekian detik.\n",
+            ),
         ]
         for tag, content in sections:
             txt.insert("end", content, tag)
